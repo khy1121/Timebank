@@ -1,6 +1,5 @@
 import * as Sentry from '@sentry/react-native';
 import type { Session } from '@supabase/supabase-js';
-import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
@@ -24,6 +23,13 @@ import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
 // 웹에서 로그인 창이 따로 열렸을 때, 돌아온 창을 닫고 결과를 원래 창에 넘긴다
 WebBrowser.maybeCompleteAuthSession();
+
+/**
+ * 카카오 로그인에서 돌아오는 주소. Linking.createURL을 쓰지 않는다.
+ * Expo Go에서는 그 값이 exp://<PC 주소>:8081/--/auth-callback이 되는데, Supabase가 허용하지 않고 Site URL로 보낸다.
+ * iOS 로그인 창은 scheme만 보고 닫히므로, Expo Go에서도 이 주소로 결과를 받는다.
+ */
+const AUTH_CALLBACK = 'todobank://auth-callback';
 
 type Result = { ok: true } | { ok: false; message: string };
 
@@ -124,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return error ? { ok: false, message: kakaoErrorMessage(error) } : { ok: true };
         }
         // 기기: 앱 안 브라우저를 열고, 끝나면 앱 주소(todobank://auth-callback)로 돌아온다
-        const redirectTo = Linking.createURL('auth-callback');
+        const redirectTo = AUTH_CALLBACK;
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: 'kakao',
           options: { redirectTo, skipBrowserRedirect: true },
@@ -156,7 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!before.user.identities?.some((i) => i.provider === 'kakao')) {
           return { ok: false, message: '카카오로 로그인한 계정에서만 카카오톡 친구를 찾을 수 있어요.' };
         }
-        const redirectTo = Linking.createURL('auth-callback');
+        const redirectTo = AUTH_CALLBACK;
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: 'kakao',
           options: { redirectTo, skipBrowserRedirect: true, scopes: 'friends' },
